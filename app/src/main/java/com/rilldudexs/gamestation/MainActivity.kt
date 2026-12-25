@@ -113,8 +113,21 @@ private fun GameStationApp() {
                         Spacer(Modifier.width(14.dp))
                     }
                     Icon(Icons.Default.Wifi, null, tint = Color(0xFF8CCFFF), modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(8.dp))
+                    Spacer(Modifier.width(10.dp))
                     Icon(Icons.Default.BatteryFull, null, tint = Muted, modifier = Modifier.size(17.dp))
+                    Spacer(Modifier.width(12.dp))
+                    Surface(
+                        color = if (tab == "Settings") Color(0xFF1C5B87) else Color(0x66243B55),
+                        shape = RoundedCornerShape(6.dp),
+                        modifier = Modifier.size(34.dp).clickable {
+                            playUiSfx(context, sfxEnabled, "select")
+                            tab = "Settings"
+                        }
+                    ) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Icon(Icons.Default.Settings, contentDescription = "Settings", tint = Color.White, modifier = Modifier.size(19.dp))
+                        }
+                    }
                 }
                 Spacer(Modifier.height(8.dp))
 
