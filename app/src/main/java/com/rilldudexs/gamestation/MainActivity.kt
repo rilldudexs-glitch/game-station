@@ -51,7 +51,7 @@ private val Panel = Color(0xFF10243D)
 private val Blue = Color(0xFF28A9FF)
 private val Muted = Color(0xFF91A8C2)
 
-private data class GameApp(val name: String, val packageName: String, val icon: Drawable)
+private data class GameApp(val name: String, val packageName: String, val icon: Drawable, val hero: Drawable)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -153,7 +153,7 @@ private fun GameStationApp() {
                                 Box(Modifier.align(Alignment.TopEnd).padding(24.dp).size(150.dp).background(Color.White.copy(alpha = .035f), RoundedCornerShape(30.dp)))
                                 if (featured != null) {
                                     Image(
-                                        bitmap = remember(featured.packageName) { drawableToBitmap(featured.icon).asImageBitmap() },
+                                        bitmap = remember(featured.packageName) { drawableToBitmap(featured.hero).asImageBitmap() },
                                         contentDescription = featured.name,
                                         contentScale = ContentScale.Fit,
                                         modifier = Modifier.align(Alignment.CenterEnd).padding(end = 28.dp).size(190.dp),
@@ -565,7 +565,7 @@ private fun loadGames(pm: PackageManager, ownPackage: String): List<GameApp> {
         if (packageName == ownPackage) return@mapNotNull null
         val appInfo = info.activityInfo.applicationInfo
         if (appInfo.category != ApplicationInfo.CATEGORY_GAME) return@mapNotNull null
-        GameApp(info.loadLabel(pm).toString(), packageName, info.loadIcon(pm))
+        GameApp(info.loadLabel(pm).toString(), packageName, info.loadIcon(pm), pm.getApplicationBanner(appInfo) ?: info.loadIcon(pm))
     }.distinctBy { it.packageName }.sortedBy { it.name.lowercase() }
 }
 
