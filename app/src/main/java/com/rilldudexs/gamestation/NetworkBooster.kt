@@ -49,7 +49,8 @@ fun NetworkBoosterScreen() {
     var snapshot by remember { mutableStateOf(NetworkSnapshot()) }
     var manualTest by remember { mutableIntStateOf(0) }
 
-    LaunchedEffect(manualTest) {
+    LaunchedEffect(Unit) {
+        var lastManualTest = 0
         var previousRx = TrafficStats.getTotalRxBytes()
         var previousTx = TrafficStats.getTotalTxBytes()
         var previousTime = SystemClock.elapsedRealtime()
@@ -57,7 +58,7 @@ fun NetworkBoosterScreen() {
 
         while (true) {
             val now = SystemClock.elapsedRealtime()
-            val shouldTest = manualTest > 0 || now - lastLatencyCheck >= 10000L
+            val shouldTest = manualTest != lastManualTest || now - lastLatencyCheck >= 10000L
             val result = withContext(Dispatchers.IO) {
                 readNetworkSnapshot(context, previousRx, previousTx, previousTime, shouldTest)
             }
@@ -66,6 +67,7 @@ fun NetworkBoosterScreen() {
             previousTx = result.txBytes
             previousTime = now
             if (shouldTest) lastLatencyCheck = now
+            lastManualTest = manualTest
             delay(2000L)
         }
     }
