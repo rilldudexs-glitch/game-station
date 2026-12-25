@@ -255,12 +255,8 @@ private fun GameStationApp() {
                             showDeviceInfo, { showDeviceInfo = it; prefs.edit().putBoolean("show_device_info", it).apply() },
                             sfxEnabled, { sfxEnabled = it; prefs.edit().putBoolean("sfx_enabled", it).apply(); if (it) playUiSfx(context, true, "select") },
                             {
-                                if (Settings.canDrawOverlays(context)) {
-                                    context.startService(Intent(context, FloatingPanelService::class.java))
-                                    playUiSfx(context, sfxEnabled, "select")
-                                } else {
-                                    context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + context.packageName)))
-                                }
+                                playUiSfx(context, sfxEnabled, "select")
+                                context.startActivity(Intent(context, PipPanelActivity::class.java))
                             }
                         )
                     }
@@ -348,15 +344,16 @@ private fun BoosterAction(title: String, subtitle: String, icon: androidx.compos
 }
 
 @Composable
-private fun SettingsScreen(showBackground: Boolean, onBackgroundChange: (Boolean) -> Unit, showDeviceInfo: Boolean, onDeviceInfoChange: (Boolean) -> Unit, sfxEnabled: Boolean, onSfxChange: (Boolean) -> Unit, onFloatingClick: () -> Unit) {
+private fun SettingsScreen(showBackground: Boolean, onBackgroundChange: (Boolean) -> Unit, showDeviceInfo: Boolean, onDeviceInfoChange: (Boolean) -> Unit, sfxEnabled: Boolean, onSfxChange: (Boolean) -> Unit, onPipClick: () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("PERSONALIZATION", color = Blue, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
         SettingsToggle("Dynamic background", "Gelombang biru ala PS4 di dashboard.", showBackground, onBackgroundChange)
         SettingsToggle("Device information", "Tampilkan informasi RAM dan penyimpanan di Home.", showDeviceInfo, onDeviceInfoChange)
         Text("AUDIO", color = Blue, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
         SettingsToggle("Interface sound effects", "Suara pendek saat memilih menu.", sfxEnabled, onSfxChange)
-        Text("FLOATING WINDOW", color = Blue, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
-        BoosterAction("Start Floating Panel", "Tampilkan kontrol Game Station di atas game. Izin overlay diperlukan.", Icons.Default.PictureInPictureAlt, onFloatingClick)
+        Text("PICTURE-IN-PICTURE", color = Blue, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+        BoosterAction("Start PiP App Panel", "Buka panel mini Game Station di atas aplikasi lain.", Icons.Default.PictureInPictureAlt, onPipClick)
+        Text("PiP menampilkan panel Game Station. Aplikasi lain hanya bisa tampil dalam PiP jika aplikasi tersebut menyediakan dukungan PiP sendiri.", color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
         Text("ABOUT", color = Blue, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
         Surface(color = Color(0xAA10243D), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(15.dp)) {
