@@ -56,8 +56,8 @@ private data class GameApp(val name: String, val packageName: String, val icon: 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = android.graphics.Color.rgb(7, 20, 38)
-        window.navigationBarColor = android.graphics.Color.rgb(7, 20, 38)
+        window.statusBarColor = android.graphics.Color.rgb(16, 17, 15)
+        window.navigationBarColor = android.graphics.Color.rgb(16, 17, 15)
         setContent { GameStationApp() }
     }
 }
@@ -87,48 +87,64 @@ private fun GameStationApp() {
     MaterialTheme(colorScheme = darkColorScheme(primary = Blue, background = Navy, surface = Panel)) {
         Box(Modifier.fillMaxSize()) {
             if (showBackground) DynamicBackground() else Box(Modifier.fillMaxSize().background(Navy))
-            Column(Modifier.fillMaxSize().padding(horizontal = 26.dp, vertical = 13.dp)) {
-                // Original console command strip: sharp geometry, restrained signal color.
-                Row(Modifier.fillMaxWidth().height(42.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(28.dp).background(Blue), contentAlignment = Alignment.Center) {
-                        Text("G", color = Navy, fontSize = 18.sp, fontWeight = FontWeight.Black)
+            Row(Modifier.fillMaxSize()) {
+                // Desktop-inspired navigation rail.
+                Column(
+                    Modifier.width(76.dp).fillMaxHeight()
+                        .background(Color(0xCC10120F))
+                        .padding(vertical = 12.dp, horizontal = 8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Box(Modifier.size(34.dp).background(Blue), contentAlignment = Alignment.Center) {
+                        Text("G", color = Navy, fontSize = 21.sp, fontWeight = FontWeight.Black)
                     }
-                    Spacer(Modifier.width(10.dp))
-                    Column {
-                        Text("GAME", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
-                        Text("STATION / 01", color = Muted, fontSize = 7.sp, letterSpacing = 1.2.sp)
-                    }
-                    Spacer(Modifier.width(30.dp))
+                    Spacer(Modifier.height(7.dp))
+                    Text("STATION", color = Muted, fontSize = 7.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+                    Spacer(Modifier.height(22.dp))
+                    val navIcons = listOf(Icons.Default.Home, Icons.Default.Apps, Icons.Default.Favorite, Icons.Default.Speed, Icons.Default.Wifi, Icons.Default.Settings)
                     tabs.forEachIndexed { index, item ->
                         val active = tab == item
-                        Row(
-                            Modifier.padding(end = 17.dp).fillMaxHeight()
-                                .clickable { playUiSfx(context, sfxEnabled, "nav"); tab = item },
-                            verticalAlignment = Alignment.CenterVertically
+                        Column(
+                            Modifier.fillMaxWidth().padding(vertical = 4.dp)
+                                .background(if (active) Color(0x332D351F) else Color.Transparent, RoundedCornerShape(3.dp))
+                                .clickable { playUiSfx(context, sfxEnabled, "nav"); tab = item }
+                                .padding(vertical = 9.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            Text("0${index + 1}", color = if (active) Blue else Color(0xFF5C6056), fontSize = 8.sp, fontWeight = FontWeight.Bold)
-                            Spacer(Modifier.width(5.dp))
-                            Text(item.uppercase(), color = if (active) Color.White else Muted, fontSize = 9.sp, fontWeight = if (active) FontWeight.Black else FontWeight.Medium, letterSpacing = .7.sp)
+                            Icon(navIcons[index], contentDescription = item, tint = if (active) Blue else Muted, modifier = Modifier.size(19.dp))
+                            Spacer(Modifier.height(4.dp))
+                            Text(item.uppercase(), color = if (active) Color.White else Muted, fontSize = 7.sp, fontWeight = if (active) FontWeight.Black else FontWeight.Medium, letterSpacing = .3.sp)
                             if (active) {
-                                Spacer(Modifier.width(6.dp))
-                                Box(Modifier.size(5.dp).background(Blue))
+                                Spacer(Modifier.height(4.dp))
+                                Box(Modifier.width(18.dp).height(2.dp).background(Blue))
                             }
                         }
                     }
                     Spacer(Modifier.weight(1f))
-                    if (showDeviceInfo) {
-                        val manager = context.getSystemService(android.content.Context.ACTIVITY_SERVICE) as ActivityManager
-                        val memory = ActivityManager.MemoryInfo().also { manager.getMemoryInfo(it) }
-                        Text("${memory.availMem / (1024 * 1024)} MB", color = Muted, fontSize = 9.sp)
-                        Spacer(Modifier.width(8.dp))
-                    }
-                    Icon(Icons.Default.Wifi, null, tint = Blue, modifier = Modifier.size(15.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Icon(Icons.Default.BatteryFull, null, tint = Muted, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Icon(Icons.Default.Settings, contentDescription = "Settings", tint = if (tab == "Settings") Blue else Muted, modifier = Modifier.size(18.dp).clickable { tab = "Settings" })
+                    Text("01", color = Blue, fontSize = 9.sp, fontWeight = FontWeight.Black)
+                    Text("SYSTEM", color = Muted, fontSize = 6.sp, letterSpacing = 1.sp)
                 }
-                Spacer(Modifier.height(8.dp))
+                Column(Modifier.weight(1f).fillMaxHeight().padding(start = 20.dp, end = 22.dp, top = 12.dp, bottom = 9.dp)) {
+                    // Desktop command bar / system status.
+                    Row(Modifier.fillMaxWidth().height(38.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column {
+                            Text("GAME STATION", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Black, letterSpacing = 1.7.sp)
+                            Text("CONSOLE INTERFACE  /  ${tab.uppercase()}", color = Muted, fontSize = 7.sp, letterSpacing = 1.sp)
+                        }
+                        Spacer(Modifier.weight(1f))
+                        if (showDeviceInfo) {
+                            val manager = context.getSystemService(android.content.Context.ACTIVITY_SERVICE) as ActivityManager
+                            val memory = ActivityManager.MemoryInfo().also { manager.getMemoryInfo(it) }
+                            Text("${memory.availMem / (1024 * 1024)} MB RAM", color = Muted, fontSize = 8.sp)
+                            Spacer(Modifier.width(10.dp))
+                        }
+                        Icon(Icons.Default.Wifi, null, tint = Blue, modifier = Modifier.size(14.dp))
+                        Spacer(Modifier.width(9.dp))
+                        Icon(Icons.Default.BatteryFull, null, tint = Muted, modifier = Modifier.size(15.dp))
+                        Spacer(Modifier.width(9.dp))
+                        Box(Modifier.size(5.dp).background(Blue))
+                    }
+                    Spacer(Modifier.height(10.dp))
 
                 if (tab == "Home") {
                     Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -299,6 +315,7 @@ private fun GameStationApp() {
                 }
                 Spacer(Modifier.height(5.dp))
                 Text("GS / SYSTEM INTERFACE     •     BUILT FOR PLAY", color = Muted.copy(alpha = .55f), fontSize = 7.sp, letterSpacing = 1.sp, modifier = Modifier.align(Alignment.End))
+                }
             }
         }
     }
