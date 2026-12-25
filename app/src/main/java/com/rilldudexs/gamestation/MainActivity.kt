@@ -46,10 +46,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private val Navy = Color(0xFF071426)
-private val Panel = Color(0xFF10243D)
-private val Blue = Color(0xFF28A9FF)
-private val Muted = Color(0xFF91A8C2)
+private val Navy = Color(0xFF10110F)
+private val Panel = Color(0xFF1B1D19)
+private val Blue = Color(0xFFD7FF4A)
+private val Muted = Color(0xFF96998D)
 
 private data class GameApp(val name: String, val packageName: String, val icon: Drawable, val hero: Drawable)
 
@@ -88,51 +88,49 @@ private fun GameStationApp() {
         Box(Modifier.fillMaxSize()) {
             if (showBackground) DynamicBackground() else Box(Modifier.fillMaxSize().background(Navy))
             Column(Modifier.fillMaxSize().padding(horizontal = 26.dp, vertical = 13.dp)) {
-                // PS4-inspired system bar: compact utility icons and horizontal section navigation.
-                Row(Modifier.fillMaxWidth().height(38.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("GAME STATION", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
-                    Spacer(Modifier.width(24.dp))
-                    tabs.forEach { item ->
+                // Original console command strip: sharp geometry, restrained signal color.
+                Row(Modifier.fillMaxWidth().height(42.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(28.dp).background(Blue), contentAlignment = Alignment.Center) {
+                        Text("G", color = Navy, fontSize = 18.sp, fontWeight = FontWeight.Black)
+                    }
+                    Spacer(Modifier.width(10.dp))
+                    Column {
+                        Text("GAME", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
+                        Text("STATION / 01", color = Muted, fontSize = 7.sp, letterSpacing = 1.2.sp)
+                    }
+                    Spacer(Modifier.width(30.dp))
+                    tabs.forEachIndexed { index, item ->
                         val active = tab == item
-                        Column(
-                            Modifier.padding(horizontal = 9.dp).fillMaxHeight()
+                        Row(
+                            Modifier.padding(end = 17.dp).fillMaxHeight()
                                 .clickable { playUiSfx(context, sfxEnabled, "nav"); tab = item },
-                            verticalArrangement = Arrangement.Center,
-                            horizontalAlignment = Alignment.CenterHorizontally
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(item.uppercase(), color = if (active) Color.White else Muted, fontSize = 9.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Medium, letterSpacing = .8.sp)
-                            Spacer(Modifier.height(5.dp))
-                            Box(Modifier.width(if (active) 25.dp else 0.dp).height(2.dp).background(Blue, RoundedCornerShape(2.dp)))
+                            Text("0${index + 1}", color = if (active) Blue else Color(0xFF5C6056), fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                            Spacer(Modifier.width(5.dp))
+                            Text(item.uppercase(), color = if (active) Color.White else Muted, fontSize = 9.sp, fontWeight = if (active) FontWeight.Black else FontWeight.Medium, letterSpacing = .7.sp)
+                            if (active) {
+                                Spacer(Modifier.width(6.dp))
+                                Box(Modifier.size(5.dp).background(Blue))
+                            }
                         }
                     }
                     Spacer(Modifier.weight(1f))
                     if (showDeviceInfo) {
                         val manager = context.getSystemService(android.content.Context.ACTIVITY_SERVICE) as ActivityManager
                         val memory = ActivityManager.MemoryInfo().also { manager.getMemoryInfo(it) }
-                        Text("RAM  ${memory.availMem / (1024 * 1024)} MB FREE", color = Muted, fontSize = 9.sp)
-                        Spacer(Modifier.width(14.dp))
+                        Text("${memory.availMem / (1024 * 1024)} MB", color = Muted, fontSize = 9.sp)
+                        Spacer(Modifier.width(8.dp))
                     }
-                    Icon(Icons.Default.Wifi, null, tint = Color(0xFF8CCFFF), modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(10.dp))
-                    Icon(Icons.Default.BatteryFull, null, tint = Muted, modifier = Modifier.size(17.dp))
-                    Spacer(Modifier.width(12.dp))
-                    Surface(
-                        color = if (tab == "Settings") Color(0xFF1C5B87) else Color(0x66243B55),
-                        shape = RoundedCornerShape(6.dp),
-                        modifier = Modifier.size(34.dp).clickable {
-                            playUiSfx(context, sfxEnabled, "select")
-                            tab = "Settings"
-                        }
-                    ) {
-                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            Icon(Icons.Default.Settings, contentDescription = "Settings", tint = Color.White, modifier = Modifier.size(19.dp))
-                        }
-                    }
+                    Icon(Icons.Default.Wifi, null, tint = Blue, modifier = Modifier.size(15.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Icon(Icons.Default.BatteryFull, null, tint = Muted, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Icon(Icons.Default.Settings, contentDescription = "Settings", tint = if (tab == "Settings") Blue else Muted, modifier = Modifier.size(18.dp).clickable { tab = "Settings" })
                 }
                 Spacer(Modifier.height(8.dp))
 
                 if (tab == "Home") {
-                    // Large selected-game backdrop, followed by the horizontal console tile rail.
                     Box(Modifier.weight(1f).fillMaxWidth()) {
                         if (featured != null) {
                             Image(
@@ -140,97 +138,105 @@ private fun GameStationApp() {
                                 contentDescription = featured.name,
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier.fillMaxSize(),
-                                alpha = .16f
+                                alpha = .10f
                             )
-                            Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color(0xEE061321), Color(0xA9081728), Color(0x22081728)))))
-                            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0x22081728), Color(0x00102030), Color(0xF5071426)))))
                         }
                         Column(Modifier.fillMaxSize()) {
                             Row(Modifier.weight(1f).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f).padding(end = 18.dp)) {
-                                    Text("GAMES", color = Color(0xFF8BCFFF), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.5.sp)
-                                    Spacer(Modifier.height(8.dp))
-                                    Text(featured?.name ?: "Your library is waiting", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Light, maxLines = 1)
-                                    Spacer(Modifier.height(6.dp))
-                                    Text(if (featured != null) "Ready to play  •  ${games.size} installed games" else "Install compatible games and they will appear here.", color = Muted, fontSize = 11.sp)
-                                    if (featured != null) {
-                                        Spacer(Modifier.height(13.dp))
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Button(onClick = { launchGame(context, featured.packageName) }, colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color(0xFF071426)), shape = RoundedCornerShape(4.dp), contentPadding = PaddingValues(horizontal = 19.dp, vertical = 8.dp)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Box(Modifier.width(24.dp).height(2.dp).background(Blue))
+                                        Spacer(Modifier.width(8.dp))
+                                        Text("YOUR PLAY SPACE     /     HOME", color = Blue, fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.6.sp)
+                                    }
+                                    Spacer(Modifier.height(13.dp))
+                                    Text(featured?.name ?: "NO GAMES FOUND", color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Black, maxLines = 1)
+                                    Spacer(Modifier.height(5.dp))
+                                    Text(if (featured != null) "SELECTED TITLE   •   READY TO LAUNCH" else "Install a game and it will appear in your library.", color = Muted, fontSize = 9.sp, letterSpacing = 1.sp)
+                                    Spacer(Modifier.height(18.dp))
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        if (featured != null) {
+                                            Button(
+                                                onClick = { launchGame(context, featured.packageName) },
+                                                colors = ButtonDefaults.buttonColors(containerColor = Blue, contentColor = Navy),
+                                                shape = RoundedCornerShape(2.dp),
+                                                contentPadding = PaddingValues(horizontal = 19.dp, vertical = 9.dp)
+                                            ) {
                                                 Icon(Icons.Default.PlayArrow, null, modifier = Modifier.size(17.dp))
                                                 Spacer(Modifier.width(5.dp))
-                                                Text("START", fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                                                Text("PLAY NOW", fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
                                             }
                                             Spacer(Modifier.width(10.dp))
-                                            OutlinedButton(onClick = { favorites = toggleFavorite(context, favorites, featured.packageName) }, border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = .45f)), shape = RoundedCornerShape(4.dp), contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)) {
-                                                Icon(if (featured.packageName in favorites) Icons.Default.Favorite else Icons.Default.FavoriteBorder, null, tint = Color.White, modifier = Modifier.size(15.dp))
+                                            OutlinedButton(
+                                                onClick = { favorites = toggleFavorite(context, favorites, featured.packageName) },
+                                                border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = .35f)),
+                                                shape = RoundedCornerShape(2.dp),
+                                                contentPadding = PaddingValues(horizontal = 13.dp, vertical = 9.dp)
+                                            ) {
+                                                Icon(if (featured.packageName in favorites) Icons.Default.Favorite else Icons.Default.FavoriteBorder, null, tint = if (featured.packageName in favorites) Blue else Color.White, modifier = Modifier.size(14.dp))
                                                 Spacer(Modifier.width(5.dp))
-                                                Text(if (featured.packageName in favorites) "SAVED" else "ADD TO FAVORITES", color = Color.White, fontSize = 9.sp)
+                                                Text(if (featured.packageName in favorites) "IN COLLECTION" else "ADD TO COLLECTION", color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold)
                                             }
                                         }
                                     }
                                 }
                                 if (featured != null) {
-                                    Image(
-                                        bitmap = remember(featured.packageName + "_hero") { drawableToBitmap(featured.hero).asImageBitmap() },
-                                        contentDescription = null,
-                                        contentScale = ContentScale.Fit,
-                                        modifier = Modifier.fillMaxHeight(.78f).width(250.dp).padding(end = 10.dp),
-                                        alpha = .9f
-                                    )
+                                    Box(Modifier.width(220.dp).fillMaxHeight(.82f), contentAlignment = Alignment.Center) {
+                                        Box(Modifier.fillMaxSize().background(Blue.copy(alpha = .08f)))
+                                        Image(
+                                            bitmap = remember(featured.packageName + "_hero") { drawableToBitmap(featured.hero).asImageBitmap() },
+                                            contentDescription = null,
+                                            contentScale = ContentScale.Fit,
+                                            modifier = Modifier.fillMaxSize().padding(17.dp)
+                                        )
+                                        Text("01", color = Blue, fontSize = 10.sp, fontWeight = FontWeight.Black, modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp))
+                                    }
                                 }
                             }
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                Text("YOUR GAMES", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
-                                Spacer(Modifier.width(10.dp))
-                                Text("${games.size} TITLES", color = Muted, fontSize = 9.sp)
+                                Text("COLLECTION", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Black, letterSpacing = 1.8.sp)
+                                Spacer(Modifier.width(9.dp))
+                                Text("/  ${games.size.toString().padStart(2, '0')} TITLES", color = Muted, fontSize = 9.sp)
                                 Spacer(Modifier.weight(1f))
-                                Text("LIBRARY  ›", color = Color(0xFF8BCFFF), fontSize = 9.sp, modifier = Modifier.clickable { tab = "Library" })
+                                Text("OPEN LIBRARY  ↗", color = Blue, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable { tab = "Library" })
                             }
                             Spacer(Modifier.height(9.dp))
                             if (games.isEmpty()) {
-                                Box(Modifier.fillMaxWidth().height(116.dp).background(Color(0x6610243D), RoundedCornerShape(8.dp)), contentAlignment = Alignment.Center) {
-                                    Text("No compatible games detected.", color = Muted, fontSize = 12.sp)
+                                Box(Modifier.fillMaxWidth().height(105.dp).background(Panel), contentAlignment = Alignment.Center) {
+                                    Text("YOUR COLLECTION IS EMPTY", color = Muted, fontSize = 10.sp, letterSpacing = 1.2.sp)
                                 }
                             } else {
                                 LazyRow(
-                                    contentPadding = PaddingValues(bottom = 7.dp, end = 8.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                    modifier = Modifier.fillMaxWidth().height(122.dp)
+                                    contentPadding = PaddingValues(bottom = 5.dp, end = 8.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    modifier = Modifier.fillMaxWidth().height(112.dp)
                                 ) {
                                     items(games, key = { it.packageName }) { game ->
                                         val active = featured?.packageName == game.packageName
-                                        Surface(
-                                            color = if (active) Color(0xFF164D78) else Color(0xCC10243D),
-                                            shape = RoundedCornerShape(7.dp),
-                                            border = if (active) androidx.compose.foundation.BorderStroke(2.dp, Color(0xFF8BD2FF)) else null,
-                                            modifier = Modifier.width(150.dp).fillMaxHeight().clickable {
-                                                selectedGame = game
-                                                playUiSfx(context, sfxEnabled, "select")
-                                            }
+                                        Column(
+                                            Modifier.width(112.dp).fillMaxHeight()
+                                                .clickable { selectedGame = game; playUiSfx(context, sfxEnabled, "select") }
                                         ) {
-                                            Box(Modifier.fillMaxSize()) {
+                                            Box(Modifier.fillMaxWidth().weight(1f).background(if (active) Blue else Color(0xFF292C25))) {
                                                 Image(
                                                     bitmap = remember(game.packageName) { drawableToBitmap(game.hero).asImageBitmap() },
                                                     contentDescription = game.name,
                                                     contentScale = ContentScale.Crop,
                                                     modifier = Modifier.fillMaxSize(),
-                                                    alpha = .52f
+                                                    alpha = if (active) .82f else .48f
                                                 )
-                                                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xEE061321)))))
-                                                Row(Modifier.align(Alignment.BottomStart).padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                                    Image(bitmap = remember(game.packageName + "_icon") { drawableToBitmap(game.icon).asImageBitmap() }, contentDescription = null, modifier = Modifier.size(25.dp))
-                                                    Spacer(Modifier.width(7.dp))
-                                                    Text(game.name, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 2)
-                                                }
+                                                if (active) Box(Modifier.fillMaxSize().padding(3.dp).background(Color.Transparent, RoundedCornerShape(0.dp)).then(Modifier))
+                                                Image(bitmap = remember(game.packageName + "_icon") { drawableToBitmap(game.icon).asImageBitmap() }, contentDescription = null, modifier = Modifier.size(27.dp).align(Alignment.Center))
+                                                if (active) Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(3.dp).background(Blue))
                                             }
+                                            Spacer(Modifier.height(5.dp))
+                                            Text(game.name.uppercase(), color = if (active) Blue else Muted, fontSize = 8.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                                         }
                                     }
                                 }
                             }
                         }
-                    }
-                } else if (tab == "Booster") {
+                    }                } else if (tab == "Booster") {
                     Column(Modifier.weight(1f)) {
                         Text("PERFORMANCE", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Light)
                         Spacer(Modifier.height(12.dp))
@@ -292,7 +298,7 @@ private fun GameStationApp() {
                     }
                 }
                 Spacer(Modifier.height(5.dp))
-                Text("GAME STATION  •  CONSOLE EXPERIENCE", color = Muted.copy(alpha = .55f), fontSize = 8.sp, modifier = Modifier.align(Alignment.End))
+                Text("GS / SYSTEM INTERFACE     •     BUILT FOR PLAY", color = Muted.copy(alpha = .55f), fontSize = 7.sp, letterSpacing = 1.sp, modifier = Modifier.align(Alignment.End))
             }
         }
     }
