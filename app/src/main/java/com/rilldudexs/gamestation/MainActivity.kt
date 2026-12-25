@@ -3,6 +3,7 @@ package com.rilldudexs.gamestation
 import android.app.ActivityManager
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.pm.ApplicationInfo
 import android.os.Bundle
 import android.os.StatFs
 import android.os.Environment
@@ -232,6 +233,8 @@ private fun loadGames(pm: PackageManager, ownPackage: String): List<GameApp> {
     return pm.queryIntentActivities(intent, 0).mapNotNull { info ->
         val packageName = info.activityInfo?.packageName ?: return@mapNotNull null
         if (packageName == ownPackage) return@mapNotNull null
+        val appInfo = info.activityInfo.applicationInfo
+        if (appInfo.category != ApplicationInfo.CATEGORY_GAME) return@mapNotNull null
         GameApp(info.loadLabel(pm).toString(), packageName)
     }.distinctBy { it.packageName }.sortedBy { it.name.lowercase() }
 }
