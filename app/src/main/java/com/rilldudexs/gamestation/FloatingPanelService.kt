@@ -267,7 +267,7 @@ class FloatingPanelService : Service() {
         panel = root
         try {
             windowManager?.addView(root, panelParams)
-            makeDraggable(header) { panelParams }
+            makeDraggable(header, { panelParams })
         } catch (_: Exception) {
             panel = null
             stopSelf()
