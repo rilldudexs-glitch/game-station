@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
 import android.os.StatFs
+import android.os.Environment
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -27,7 +28,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import java.io.File
 
 private val Navy = Color(0xFF071426)
 private val Panel = Color(0xFF10243D)
@@ -51,7 +51,7 @@ private fun GameStationApp() {
     val pm = context.packageManager
     val games = remember { loadGames(pm, context.packageName) }
     var tab by remember { mutableStateOf("Home") }
-    var favorites by remember { mutableStateOf(setOf<String>()) }
+    var favorites by remember { mutableStateOf(context.getSharedPreferences("game_station", 0).getStringSet("favorites", emptySet())?.toSet() ?: emptySet()) }
     var query by remember { mutableStateOf("") }
     val filtered = games.filter { it.name.contains(query, ignoreCase = true) }
     val featured = games.firstOrNull()
@@ -106,7 +106,7 @@ private fun GameStationApp() {
                 Spacer(Modifier.height(26.dp))
                 SectionTitle("Recently added", "${games.size} GAMES")
                 GameRail(games.take(12), favorites,
-                    onFavorite = { id -> favorites = if (id in favorites) favorites - id else favorites + id },
+                    onFavorite = { id -> favorites = toggleFavorite(context, favorites, id) },
                     onLaunch = { launchGame(context, it.packageName) })
                 Spacer(Modifier.height(24.dp))
                 DevicePanel()
@@ -133,7 +133,7 @@ private fun GameStationApp() {
                                     Text(game.packageName, color = Muted, fontSize = 10.sp)
                                 }
                                 IconButton(onClick = {
-                                    favorites = if (game.packageName in favorites) favorites - game.packageName else favorites + game.packageName
+                                    favorites = toggleFavorite(context, favorites, game.packageName)
                                 }) {
                                     Icon(if (game.packageName in favorites) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
                                         null, tint = Blue)
@@ -204,7 +204,7 @@ private fun DevicePanel() {
     val context = LocalContext.current
     val manager = context.getSystemService(android.content.Context.ACTIVITY_SERVICE) as ActivityManager
     val memory = ActivityManager.MemoryInfo().also { manager.getMemoryInfo(it) }
-    val stat = StatFs(context.filesDir.absolutePath)
+    val stat = StatFs(Environment.getDataDirectory().absolutePath)
     val freeGb = stat.availableBytes / (1024.0 * 1024 * 1024)
     Surface(color = Panel.copy(alpha = .85f), shape = RoundedCornerShape(18.dp),
         modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp)) {
@@ -239,4 +239,10 @@ private fun loadGames(pm: PackageManager, ownPackage: String): List<GameApp> {
 private fun launchGame(context: android.content.Context, packageName: String) {
     val intent = context.packageManager.getLaunchIntentForPackage(packageName) ?: return
     context.startActivity(intent)
+}
+
+private fun toggleFavorite(context: android.content.Context, current: Set<String>, packageName: String): Set<String> {
+    val updated = if (packageName in current) current - packageName else current + packageName
+    context.getSharedPreferences("game_station", 0).edit().putStringSet("favorites", updated).apply()
+    return updated
 }
