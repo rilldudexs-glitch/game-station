@@ -21,23 +21,89 @@ import android.widget.Toast
 
 class FloatingPanelService : Service() {
     private var windowManager: WindowManager? = null
+    private var dock: View? = null
     private var panel: View? = null
-    private var params: WindowManager.LayoutParams? = null
+    private var dockParams: WindowManager.LayoutParams? = null
+    private var panelParams: WindowManager.LayoutParams? = null
     private var selectedFilter = "ALL"
 
     private data class LaunchableApp(val name: String, val packageName: String, val info: ResolveInfo, val isGame: Boolean)
 
     override fun onBind(intent: Intent?): IBinder? = null
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (panel == null) showPanel()
+        if (dock == null && panel == null) showDock()
         return START_NOT_STICKY
     }
 
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
-    private fun rounded(color: Int, stroke: Int? = null) = GradientDrawable().apply {
+
+    private fun rounded(color: Int, stroke: Int? = null, radius: Int = 14) = GradientDrawable().apply {
         setColor(color)
-        cornerRadius = dp(12).toFloat()
+        cornerRadius = dp(radius).toFloat()
         if (stroke != null) setStroke(dp(1), stroke)
+    }
+
+    private fun overlayParams(width: Int, height: Int): WindowManager.LayoutParams =
+        WindowManager.LayoutParams(
+            width, height,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            PixelFormat.TRANSLUCENT
+        ).apply { gravity = Gravity.TOP or Gravity.END; x = 0; y = dp(180) }
+
+    private fun makeDraggable(view: View, getParams: () -> WindowManager.LayoutParams?) {
+        var startX = 0
+        var startY = 0
+        var touchX = 0f
+        var touchY = 0f
+        view.setOnTouchListener { _, event ->
+            val lp = getParams() ?: return@setOnTouchListener false
+            when (event.action) {
+                MotionEvent.ACTION_DOWN -> {
+                    startX = lp.x; startY = lp.y
+                    touchX = event.rawX; touchY = event.rawY
+                    true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    lp.x = (startX - (event.rawX - touchX)).toInt().coerceAtLeast(0)
+                    lp.y = (startY + (event.rawY - touchY)).toInt().coerceAtLeast(dp(45))
+                    try { windowManager?.updateViewLayout(view, lp) } catch (_: Exception) {}
+                    true
+                }
+                MotionEvent.ACTION_UP -> true
+                else -> true
+            }
+        }
+    }
+
+    private fun showDock() {
+        windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
+        val handle = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setPadding(dp(9), dp(12), dp(9), dp(12))
+            background = rounded(Color.rgb(8, 29, 50), Color.rgb(55, 177, 255), 18)
+            elevation = dp(8).toFloat()
+        }
+        val mark = TextView(this).apply {
+            text = "GS"
+            setTextColor(Color.WHITE)
+            textSize = 13f
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+        }
+        handle.addView(mark, LinearLayout.LayoutParams(dp(28), dp(30)))
+        dockParams = overlayParams(dp(48), dp(58))
+        dock = handle
+        try {
+            windowManager?.addView(handle, dockParams)
+            handle.setOnClickListener { showPanel() }
+            makeDraggable(handle) { dockParams }
+        } catch (_: Exception) {
+            dock = null
+            stopSelf()
+        }
     }
 
     private fun installedApps(): List<LaunchableApp> {
@@ -54,7 +120,10 @@ class FloatingPanelService : Service() {
     }
 
     private fun showPanel() {
-        windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
+        if (panel != null) return
+        try { dock?.let { windowManager?.removeView(it) } } catch (_: Exception) {}
+        dock = null
+
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(12), dp(10), dp(12), dp(11))
@@ -69,12 +138,19 @@ class FloatingPanelService : Service() {
             setTextColor(Color.WHITE); textSize = 12f; typeface = Typeface.DEFAULT_BOLD
             setPadding(0, 0, dp(8), 0)
         }
+        val collapse = TextView(this).apply {
+            text = "−"; textSize = 25f; setTextColor(Color.rgb(120, 190, 235))
+            gravity = Gravity.CENTER; setPadding(dp(7), 0, dp(5), 0)
+            contentDescription = "Minimize floating app"
+        }
         val close = TextView(this).apply {
-            text = "×"; textSize = 24f; setTextColor(Color.rgb(120, 190, 235))
-            gravity = Gravity.CENTER; setPadding(dp(8), 0, dp(4), 0)
+            text = "×"; textSize = 22f; setTextColor(Color.LTGRAY)
+            gravity = Gravity.CENTER; setPadding(dp(7), 0, dp(3), 0)
+            contentDescription = "Close floating app"
         }
         header.addView(title, LinearLayout.LayoutParams(0, dp(34), 1f))
-        header.addView(close, LinearLayout.LayoutParams(dp(34), dp(34)))
+        header.addView(collapse, LinearLayout.LayoutParams(dp(32), dp(34)))
+        header.addView(close, LinearLayout.LayoutParams(dp(30), dp(34)))
         root.addView(header)
 
         val filters = LinearLayout(this).apply {
@@ -106,7 +182,7 @@ class FloatingPanelService : Service() {
             } else visible.forEach { app ->
                 val row = LinearLayout(this).apply {
                     orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-                    background = rounded(Color.rgb(17, 48, 76))
+                    background = rounded(Color.rgb(17, 48, 76), radius = 9)
                     setPadding(dp(9), dp(7), dp(7), dp(7))
                 }
                 val icon = ImageView(this).apply {
@@ -178,38 +254,33 @@ class FloatingPanelService : Service() {
         })
         renderList()
 
-        params = WindowManager.LayoutParams(
-            dp(278), WindowManager.LayoutParams.WRAP_CONTENT,
-            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
-            PixelFormat.TRANSLUCENT
-        ).apply { gravity = Gravity.TOP or Gravity.END; x = dp(12); y = dp(90) }
-
-        var startX = 0; var startY = 0; var touchX = 0f; var touchY = 0f
-        header.setOnTouchListener { _, event ->
-            val lp = params ?: return@setOnTouchListener false
-            when (event.action) {
-                MotionEvent.ACTION_DOWN -> {
-                    startX = lp.x; startY = lp.y; touchX = event.rawX; touchY = event.rawY; true
-                }
-                MotionEvent.ACTION_MOVE -> {
-                    lp.x = (startX - (event.rawX - touchX)).toInt()
-                    lp.y = (startY + (event.rawY - touchY)).toInt()
-                    windowManager?.updateViewLayout(root, lp); true
-                }
-                else -> false
-            }
+        panelParams = overlayParams(dp(278), WindowManager.LayoutParams.WRAP_CONTENT).apply {
+            x = dp(10); y = dp(90)
         }
-        close.setOnClickListener { stopSelf() }
         panel = root
-        try { windowManager?.addView(root, params) } catch (_: Exception) {
-            panel = null; stopSelf()
+        try {
+            windowManager?.addView(root, panelParams)
+            makeDraggable(header) { panelParams }
+        } catch (_: Exception) {
+            panel = null
+            stopSelf()
         }
+        collapse.setOnClickListener { collapseToDock() }
+        close.setOnClickListener { stopSelf() }
+    }
+
+    private fun collapseToDock() {
+        try { panel?.let { windowManager?.removeView(it) } } catch (_: Exception) {}
+        panel = null
+        panelParams = null
+        showDock()
     }
 
     override fun onDestroy() {
         try { panel?.let { windowManager?.removeView(it) } } catch (_: Exception) {}
+        try { dock?.let { windowManager?.removeView(it) } } catch (_: Exception) {}
         panel = null
+        dock = null
         super.onDestroy()
     }
 }
