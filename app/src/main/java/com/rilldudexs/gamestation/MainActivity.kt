@@ -10,6 +10,9 @@ import android.os.Looper
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ApplicationInfo
+import android.graphics.Bitmap
+import android.graphics.Canvas as AndroidCanvas
+import android.graphics.drawable.Drawable
 import android.os.Bundle
 import android.os.StatFs
 import android.os.Environment
@@ -18,6 +21,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
@@ -34,6 +38,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -45,7 +51,7 @@ private val Panel = Color(0xFF10243D)
 private val Blue = Color(0xFF28A9FF)
 private val Muted = Color(0xFF91A8C2)
 
-private data class GameApp(val name: String, val packageName: String)
+private data class GameApp(val name: String, val packageName: String, val icon: Drawable)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -69,7 +75,8 @@ private fun GameStationApp() {
     var showBackground by remember { mutableStateOf(prefs.getBoolean("show_background", true)) }
     var showDeviceInfo by remember { mutableStateOf(prefs.getBoolean("show_device_info", true)) }
     val filtered = games.filter { it.name.contains(query, ignoreCase = true) }
-    val featured = games.firstOrNull()
+    var selectedGame by remember { mutableStateOf(games.firstOrNull()) }
+    val featured = selectedGame ?: games.firstOrNull()
 
     BackHandler(enabled = tab != "Home") {
         playUiSfx(context, sfxEnabled, "back")
@@ -150,6 +157,13 @@ private fun GameStationApp() {
                                     Text(featured?.name ?: "No games detected", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Black, maxLines = 1)
                                     Text(if (featured != null) "Ready to jump back in?" else "Install a game and it will appear here.", color = Color(0xFFB6CBE0), fontSize = 12.sp)
                                     if (featured != null) {
+                                        Image(
+                                            bitmap = remember(featured.packageName) { drawableToBitmap(featured.icon).asImageBitmap() },
+                                            contentDescription = featured.name,
+                                            contentScale = ContentScale.Fit,
+                                            modifier = Modifier.align(Alignment.CenterEnd).padding(end = 28.dp).size(190.dp),
+                                            alpha = 0.24f
+                                        )
                                         Spacer(Modifier.height(15.dp))
                                         Button(onClick = { launchGame(context, featured.packageName) }, colors = ButtonDefaults.buttonColors(containerColor = Blue), shape = RoundedCornerShape(10.dp)) {
                                             Icon(Icons.Default.PlayArrow, null)
@@ -174,9 +188,9 @@ private fun GameStationApp() {
                                 }
                             } else {
                                 games.take(3).forEach { game ->
-                                    Surface(color = Color(0x9910243D), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth().weight(1f).padding(bottom = 7.dp).clickable { launchGame(context, game.packageName) }) {
+                                    Surface(color = if (featured?.packageName == game.packageName) Color(0xCC15517D) else Color(0x9910243D), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth().weight(1f).padding(bottom = 7.dp).clickable { selectedGame = game }) {
                                         Row(Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                                            GameGlyph(game.name)
+                                            GameGlyph(game)
                                             Column(Modifier.weight(1f).padding(start = 10.dp)) {
                                                 Text(game.name, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                                                 Text("READY TO PLAY", color = Muted, fontSize = 9.sp, letterSpacing = .7.sp)
@@ -222,9 +236,9 @@ private fun GameStationApp() {
                     Spacer(Modifier.height(10.dp))
                     Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         list.forEach { game ->
-                            Surface(color = Color(0x9910243D), shape = RoundedCornerShape(13.dp), modifier = Modifier.fillMaxWidth().clickable { launchGame(context, game.packageName) }) {
+                            Surface(color = Color(0x9910243D), shape = RoundedCornerShape(13.dp), modifier = Modifier.fillMaxWidth().clickable { selectedGame = game }) {
                                 Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    GameGlyph(game.name)
+                                    GameGlyph(game)
                                     Column(Modifier.weight(1f).padding(start = 12.dp)) {
                                         Text(game.name, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
                                         Text(game.packageName, color = Muted, fontSize = 9.sp)
@@ -466,11 +480,21 @@ private fun SectionTitle(title: String, trailing: String) {
 }
 
 @Composable
-private fun GameGlyph(name: String) {
-    Box(Modifier.size(54.dp).background(Brush.linearGradient(listOf(Color(0xFF1678B9), Color(0xFF152C4B))), RoundedCornerShape(14.dp)),
-        contentAlignment = Alignment.Center) {
-        Text(name.take(1).uppercase(), color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Black)
+private fun GameGlyph(game: GameApp) {
+    val bitmap = remember(game.packageName) { drawableToBitmap(game.icon).asImageBitmap() }
+    Surface(color = Color(0xFF152C4B), shape = RoundedCornerShape(13.dp), modifier = Modifier.size(54.dp)) {
+        Image(bitmap = bitmap, contentDescription = game.name, contentScale = ContentScale.Fit, modifier = Modifier.padding(5.dp))
     }
+}
+
+private fun drawableToBitmap(drawable: Drawable): Bitmap {
+    val width = drawable.intrinsicWidth.coerceAtLeast(1).coerceAtMost(256)
+    val height = drawable.intrinsicHeight.coerceAtLeast(1).coerceAtMost(256)
+    val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+    val canvas = AndroidCanvas(bitmap)
+    drawable.setBounds(0, 0, width, height)
+    drawable.draw(canvas)
+    return bitmap
 }
 
 @Composable
@@ -539,7 +563,7 @@ private fun loadGames(pm: PackageManager, ownPackage: String): List<GameApp> {
         if (packageName == ownPackage) return@mapNotNull null
         val appInfo = info.activityInfo.applicationInfo
         if (appInfo.category != ApplicationInfo.CATEGORY_GAME) return@mapNotNull null
-        GameApp(info.loadLabel(pm).toString(), packageName)
+        GameApp(info.loadLabel(pm).toString(), packageName, info.loadIcon(pm))
     }.distinctBy { it.packageName }.sortedBy { it.name.lowercase() }
 }
 
