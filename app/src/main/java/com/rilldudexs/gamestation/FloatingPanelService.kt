@@ -11,6 +11,7 @@ import android.graphics.Rect
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.IBinder
+import android.os.Build
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -162,6 +163,23 @@ class FloatingPanelService : Service() {
         header.addView(close, LinearLayout.LayoutParams(dp(30), dp(34)))
         root.addView(header)
 
+        val floatingSupported = packageManager.hasSystemFeature(PackageManager.FEATURE_FREEFORM_WINDOW_MANAGEMENT)
+        val isXiaomi = Build.MANUFACTURER.equals("Xiaomi", ignoreCase = true) ||
+            Build.MANUFACTURER.equals("Redmi", ignoreCase = true)
+        val systemStatus = TextView(this).apply {
+            text = when {
+                floatingSupported && isXiaomi -> "MIUI FLOATING WINDOW  •  READY"
+                floatingSupported -> "SYSTEM FREEFORM WINDOW  •  READY"
+                isXiaomi -> "MIUI FLOATING WINDOW  •  NOT AVAILABLE ON THIS BUILD"
+                else -> "SYSTEM FLOATING WINDOW  •  NOT SUPPORTED"
+            }
+            setTextColor(if (floatingSupported) Color.rgb(95, 220, 170) else Color.rgb(255, 183, 95))
+            textSize = 8f
+            typeface = Typeface.DEFAULT_BOLD
+            setPadding(dp(2), dp(3), 0, dp(5))
+        }
+        root.addView(systemStatus)
+
         val filters = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER
             setPadding(0, dp(7), 0, dp(8))
@@ -217,13 +235,20 @@ class FloatingPanelService : Service() {
                 }
                 row.addView(star, LinearLayout.LayoutParams(dp(30), dp(36)))
                 row.setOnClickListener {
+                    if (!floatingSupported) {
+                        Toast.makeText(
+                            this@FloatingPanelService,
+                            "Floating window sistem tidak tersedia di versi MIUI/Android ini",
+                            Toast.LENGTH_LONG
+                        ).show()
+                        return@setOnClickListener
+                    }
                     val launch = packageManager.getLaunchIntentForPackage(app.packageName)
                     if (launch != null) {
                         launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                         try {
-                            // Ask Android's freeform window manager to open the selected app
-                            // in a floating/resizable window. Devices without freeform support
-                            // may ignore these bounds and open the app normally.
+                            // Launch through the OS freeform window manager. Never silently
+                            // fall back to fullscreen: that is not the requested floating mode.
                             val metrics = resources.displayMetrics
                             val left = (metrics.widthPixels * 0.08f).toInt()
                             val top = (metrics.heightPixels * 0.06f).toInt()
@@ -233,11 +258,15 @@ class FloatingPanelService : Service() {
                             val options = ActivityOptions.makeBasic().setLaunchBounds(bounds)
                             startActivity(launch, options.toBundle())
                         } catch (_: Exception) {
-                            try { startActivity(launch) } catch (_: Exception) {
-                                Toast.makeText(this@FloatingPanelService, "Aplikasi tidak bisa dibuka", Toast.LENGTH_SHORT).show()
-                            }
+                            Toast.makeText(
+                                this@FloatingPanelService,
+                                "Android menolak mode floating untuk aplikasi ini",
+                                Toast.LENGTH_LONG
+                            ).show()
                         }
-                    } else Toast.makeText(this@FloatingPanelService, "Aplikasi tidak bisa dibuka", Toast.LENGTH_SHORT).show()
+                    } else {
+                        Toast.makeText(this@FloatingPanelService, "Aplikasi tidak bisa dibuka", Toast.LENGTH_SHORT).show()
+                    }
                 }
                 listHolder.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(5) })
             }
