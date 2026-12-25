@@ -151,19 +151,21 @@ private fun GameStationApp() {
                         Surface(Modifier.weight(1.45f).fillMaxHeight(), shape = RoundedCornerShape(22.dp), color = Panel) {
                             Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFF1766A0), Color(0xFF102D4B), Color(0xFF091727))))) {
                                 Box(Modifier.align(Alignment.TopEnd).padding(24.dp).size(150.dp).background(Color.White.copy(alpha = .035f), RoundedCornerShape(30.dp)))
+                                if (featured != null) {
+                                    Image(
+                                        bitmap = remember(featured.packageName) { drawableToBitmap(featured.icon).asImageBitmap() },
+                                        contentDescription = featured.name,
+                                        contentScale = ContentScale.Fit,
+                                        modifier = Modifier.align(Alignment.CenterEnd).padding(end = 28.dp).size(190.dp),
+                                        alpha = 0.24f
+                                    )
+                                }
                                 Column(Modifier.align(Alignment.BottomStart).padding(25.dp)) {
                                     Text("FEATURED GAME", color = Color(0xFF73CEFF), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
                                     Spacer(Modifier.height(7.dp))
                                     Text(featured?.name ?: "No games detected", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Black, maxLines = 1)
                                     Text(if (featured != null) "Ready to jump back in?" else "Install a game and it will appear here.", color = Color(0xFFB6CBE0), fontSize = 12.sp)
                                     if (featured != null) {
-                                        Image(
-                                            bitmap = remember(featured.packageName) { drawableToBitmap(featured.icon).asImageBitmap() },
-                                            contentDescription = featured.name,
-                                            contentScale = ContentScale.Fit,
-                                            modifier = Modifier.align(Alignment.CenterEnd).padding(end = 28.dp).size(190.dp),
-                                            alpha = 0.24f
-                                        )
                                         Spacer(Modifier.height(15.dp))
                                         Button(onClick = { launchGame(context, featured.packageName) }, colors = ButtonDefaults.buttonColors(containerColor = Blue), shape = RoundedCornerShape(10.dp)) {
                                             Icon(Icons.Default.PlayArrow, null)
@@ -236,7 +238,7 @@ private fun GameStationApp() {
                     Spacer(Modifier.height(10.dp))
                     Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         list.forEach { game ->
-                            Surface(color = Color(0x9910243D), shape = RoundedCornerShape(13.dp), modifier = Modifier.fillMaxWidth().clickable { selectedGame = game }) {
+                            Surface(color = Color(0x9910243D), shape = RoundedCornerShape(13.dp), modifier = Modifier.fillMaxWidth().clickable { selectedGame = game; tab = "Home" }) {
                                 Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                                     GameGlyph(game)
                                     Column(Modifier.weight(1f).padding(start = 12.dp)) {
