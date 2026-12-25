@@ -13,6 +13,7 @@ import android.os.StatFs
 import android.os.Environment
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
@@ -68,6 +69,11 @@ private fun GameStationApp() {
     val filtered = games.filter { it.name.contains(query, ignoreCase = true) }
     val featured = games.firstOrNull()
 
+    BackHandler(enabled = tab != "Home") {
+        playUiSfx(context, sfxEnabled, "back")
+        tab = "Home"
+    }
+
     MaterialTheme(colorScheme = darkColorScheme(primary = Blue, background = Navy, surface = Panel)) {
         Box(Modifier.fillMaxSize()) {
             if (showBackground) DynamicBackground() else Box(Modifier.fillMaxSize().background(Navy))
@@ -87,7 +93,7 @@ private fun GameStationApp() {
                     Surface(
                         color = if (selected) Blue.copy(alpha = .20f) else Color.Transparent,
                         shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.fillMaxWidth().clickable { playUiSfx(context, sfxEnabled); tab = item }
+                        modifier = Modifier.fillMaxWidth().clickable { playUiSfx(context, sfxEnabled, "nav"); tab = item }
                     ) {
                         Row(Modifier.padding(horizontal = 10.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                             Icon(
@@ -186,7 +192,7 @@ private fun GameStationApp() {
                 } else if (tab == "Booster") {
                     BoosterScreen(onOpenStorage = { openSystemScreen(context, android.provider.Settings.ACTION_INTERNAL_STORAGE_SETTINGS) }, onOpenApps = { openSystemScreen(context, android.provider.Settings.ACTION_APPLICATION_SETTINGS) }, onOpenBattery = { openSystemScreen(context, android.provider.Settings.ACTION_BATTERY_SAVER_SETTINGS) })
                 } else if (tab == "Settings") {
-                    SettingsScreen(showBackground, { showBackground = it; prefs.edit().putBoolean("show_background", it).apply() }, showDeviceInfo, { showDeviceInfo = it; prefs.edit().putBoolean("show_device_info", it).apply() }, sfxEnabled, { sfxEnabled = it; prefs.edit().putBoolean("sfx_enabled", it).apply(); if (it) playUiSfx(context, true) })
+                    SettingsScreen(showBackground, { showBackground = it; prefs.edit().putBoolean("show_background", it).apply() }, showDeviceInfo, { showDeviceInfo = it; prefs.edit().putBoolean("show_device_info", it).apply() }, sfxEnabled, { sfxEnabled = it; prefs.edit().putBoolean("sfx_enabled", it).apply(); if (it) playUiSfx(context, true, "select") })
                 } else {
                     OutlinedTextField(
                         value = query, onValueChange = { query = it },
@@ -314,12 +320,32 @@ private fun openSystemScreen(context: android.content.Context, action: String) {
     }
 }
 
-private fun playUiSfx(context: android.content.Context, enabled: Boolean) {
+private fun playUiSfx(context: android.content.Context, enabled: Boolean, action: String = "nav") {
     if (!enabled) return
     try {
-        val tone = ToneGenerator(AudioManager.STREAM_MUSIC, 35)
-        tone.startTone(ToneGenerator.TONE_PROP_ACK, 65)
-        Handler(Looper.getMainLooper()).postDelayed({ tone.release() }, 120)
+        val tone = ToneGenerator(AudioManager.STREAM_MUSIC, 42)
+        val handler = Handler(Looper.getMainLooper())
+        when (action) {
+            "select" -> {
+                tone.startTone(ToneGenerator.TONE_PROP_PROMPT, 85)
+                handler.postDelayed({ tone.release() }, 130)
+            }
+            "back" -> {
+                tone.startTone(ToneGenerator.TONE_PROP_NACK, 75)
+                handler.postDelayed({ tone.release() }, 120)
+            }
+            "launch" -> {
+                tone.startTone(ToneGenerator.TONE_PROP_PROMPT, 95)
+                handler.postDelayed({
+                    tone.startTone(ToneGenerator.TONE_PROP_ACK, 105)
+                    handler.postDelayed({ tone.release() }, 140)
+                }, 105)
+            }
+            else -> {
+                tone.startTone(ToneGenerator.TONE_PROP_ACK, 48)
+                handler.postDelayed({ tone.release() }, 90)
+            }
+        }
     } catch (_: Exception) { }
 }
 
@@ -504,6 +530,8 @@ private fun loadGames(pm: PackageManager, ownPackage: String): List<GameApp> {
 }
 
 private fun launchGame(context: android.content.Context, packageName: String) {
+    val sfxEnabled = context.getSharedPreferences("game_station", 0).getBoolean("sfx_enabled", true)
+    playUiSfx(context, sfxEnabled, "launch")
     val intent = context.packageManager.getLaunchIntentForPackage(packageName) ?: return
     context.startActivity(intent)
 }
