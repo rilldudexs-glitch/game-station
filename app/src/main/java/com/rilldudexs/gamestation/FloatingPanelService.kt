@@ -1,11 +1,13 @@
 package com.rilldudexs.gamestation
 
+import android.app.ActivityOptions
 import android.app.Service
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.ResolveInfo
 import android.graphics.Color
 import android.graphics.PixelFormat
+import android.graphics.Rect
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.IBinder
@@ -218,8 +220,22 @@ class FloatingPanelService : Service() {
                     val launch = packageManager.getLaunchIntentForPackage(app.packageName)
                     if (launch != null) {
                         launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                        try { startActivity(launch) } catch (_: Exception) {
-                            Toast.makeText(this@FloatingPanelService, "Aplikasi tidak bisa dibuka", Toast.LENGTH_SHORT).show()
+                        try {
+                            // Ask Android's freeform window manager to open the selected app
+                            // in a floating/resizable window. Devices without freeform support
+                            // may ignore these bounds and open the app normally.
+                            val metrics = resources.displayMetrics
+                            val left = (metrics.widthPixels * 0.08f).toInt()
+                            val top = (metrics.heightPixels * 0.06f).toInt()
+                            val right = (metrics.widthPixels * 0.92f).toInt()
+                            val bottom = (metrics.heightPixels * 0.94f).toInt()
+                            val bounds = Rect(left, top, right, bottom)
+                            val options = ActivityOptions.makeBasic().setLaunchBounds(bounds)
+                            startActivity(launch, options.toBundle())
+                        } catch (_: Exception) {
+                            try { startActivity(launch) } catch (_: Exception) {
+                                Toast.makeText(this@FloatingPanelService, "Aplikasi tidak bisa dibuka", Toast.LENGTH_SHORT).show()
+                            }
                         }
                     } else Toast.makeText(this@FloatingPanelService, "Aplikasi tidak bisa dibuka", Toast.LENGTH_SHORT).show()
                 }
