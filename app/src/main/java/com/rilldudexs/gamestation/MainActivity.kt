@@ -1,6 +1,8 @@
 package com.rilldudexs.gamestation
 
 import android.app.ActivityManager
+import android.provider.Settings
+import android.net.Uri
 import android.media.AudioManager
 import android.media.ToneGenerator
 import android.os.Handler
@@ -192,7 +194,14 @@ private fun GameStationApp() {
                 } else if (tab == "Booster") {
                     BoosterScreen(onOpenStorage = { openSystemScreen(context, android.provider.Settings.ACTION_INTERNAL_STORAGE_SETTINGS) }, onOpenApps = { openSystemScreen(context, android.provider.Settings.ACTION_APPLICATION_SETTINGS) }, onOpenBattery = { openSystemScreen(context, android.provider.Settings.ACTION_BATTERY_SAVER_SETTINGS) })
                 } else if (tab == "Settings") {
-                    SettingsScreen(showBackground, { showBackground = it; prefs.edit().putBoolean("show_background", it).apply() }, showDeviceInfo, { showDeviceInfo = it; prefs.edit().putBoolean("show_device_info", it).apply() }, sfxEnabled, { sfxEnabled = it; prefs.edit().putBoolean("sfx_enabled", it).apply(); if (it) playUiSfx(context, true, "select") })
+                    SettingsScreen(showBackground, { showBackground = it; prefs.edit().putBoolean("show_background", it).apply() }, showDeviceInfo, { showDeviceInfo = it; prefs.edit().putBoolean("show_device_info", it).apply() }, sfxEnabled, { sfxEnabled = it; prefs.edit().putBoolean("sfx_enabled", it).apply(); if (it) playUiSfx(context, true, "select") }, {
+                        if (Settings.canDrawOverlays(context)) {
+                            context.startService(Intent(context, FloatingPanelService::class.java))
+                            playUiSfx(context, sfxEnabled, "select")
+                        } else {
+                            context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + context.packageName)))
+                        }
+                    })
                 } else {
                     OutlinedTextField(
                         value = query, onValueChange = { query = it },
@@ -282,13 +291,15 @@ private fun BoosterAction(title: String, subtitle: String, icon: androidx.compos
 }
 
 @Composable
-private fun SettingsScreen(showBackground: Boolean, onBackgroundChange: (Boolean) -> Unit, showDeviceInfo: Boolean, onDeviceInfoChange: (Boolean) -> Unit, sfxEnabled: Boolean, onSfxChange: (Boolean) -> Unit) {
+private fun SettingsScreen(showBackground: Boolean, onBackgroundChange: (Boolean) -> Unit, showDeviceInfo: Boolean, onDeviceInfoChange: (Boolean) -> Unit, sfxEnabled: Boolean, onSfxChange: (Boolean) -> Unit, onFloatingClick: () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("PERSONALIZATION", color = Blue, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
         SettingsToggle("Dynamic background", "Gelombang biru ala PS4 di dashboard.", showBackground, onBackgroundChange)
         SettingsToggle("Device information", "Tampilkan informasi RAM dan penyimpanan di Home.", showDeviceInfo, onDeviceInfoChange)
         Text("AUDIO", color = Blue, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
         SettingsToggle("Interface sound effects", "Suara pendek saat memilih menu.", sfxEnabled, onSfxChange)
+        Text("FLOATING WINDOW", color = Blue, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+        BoosterAction("Start Floating Panel", "Tampilkan kontrol Game Station di atas game. Izin overlay diperlukan.", Icons.Default.PictureInPictureAlt, onFloatingClick)
         Text("ABOUT", color = Blue, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
         Surface(color = Color(0xAA10243D), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(15.dp)) {
