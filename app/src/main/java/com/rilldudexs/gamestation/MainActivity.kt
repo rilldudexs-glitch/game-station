@@ -1,6 +1,10 @@
 package com.rilldudexs.gamestation
 
 import android.app.ActivityManager
+import android.media.AudioManager
+import android.media.ToneGenerator
+import android.os.Handler
+import android.os.Looper
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ApplicationInfo
@@ -57,12 +61,16 @@ private fun GameStationApp() {
     var tab by remember { mutableStateOf("Home") }
     var favorites by remember { mutableStateOf(context.getSharedPreferences("game_station", 0).getStringSet("favorites", emptySet())?.toSet() ?: emptySet()) }
     var query by remember { mutableStateOf("") }
+    val prefs = remember { context.getSharedPreferences("game_station", 0) }
+    var sfxEnabled by remember { mutableStateOf(prefs.getBoolean("sfx_enabled", true)) }
+    var showBackground by remember { mutableStateOf(prefs.getBoolean("show_background", true)) }
+    var showDeviceInfo by remember { mutableStateOf(prefs.getBoolean("show_device_info", true)) }
     val filtered = games.filter { it.name.contains(query, ignoreCase = true) }
     val featured = games.firstOrNull()
 
     MaterialTheme(colorScheme = darkColorScheme(primary = Blue, background = Navy, surface = Panel)) {
         Box(Modifier.fillMaxSize()) {
-            DynamicBackground()
+            if (showBackground) DynamicBackground() else Box(Modifier.fillMaxSize().background(Navy))
             Row(Modifier.fillMaxSize()) {
             // Console-style navigation rail
             Column(
@@ -74,19 +82,21 @@ private fun GameStationApp() {
                 Text("GS", color = Blue, fontSize = 27.sp, fontWeight = FontWeight.Black)
                 Text("GAME\nSTATION", color = Color.White, fontSize = 12.sp, lineHeight = 15.sp, fontWeight = FontWeight.Black, letterSpacing = 1.5.sp)
                 Spacer(Modifier.height(18.dp))
-                listOf("Home", "Library", "Favorites").forEach { item ->
+                listOf("Home", "Library", "Favorites", "Booster", "Settings").forEach { item ->
                     val selected = tab == item
                     Surface(
                         color = if (selected) Blue.copy(alpha = .20f) else Color.Transparent,
                         shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.fillMaxWidth().clickable { tab = item }
+                        modifier = Modifier.fillMaxWidth().clickable { playUiSfx(context, sfxEnabled); tab = item }
                     ) {
                         Row(Modifier.padding(horizontal = 10.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                             Icon(
                                 when (item) {
                                     "Home" -> Icons.Default.Home
                                     "Library" -> Icons.Default.GridView
-                                    else -> Icons.Default.Favorite
+                                    "Favorites" -> Icons.Default.Favorite
+                                    "Booster" -> Icons.Default.Bolt
+                                    else -> Icons.Default.Settings
                                 }, null, tint = if (selected) Blue else Muted, modifier = Modifier.size(17.dp)
                             )
                             Spacer(Modifier.width(9.dp))
@@ -171,8 +181,12 @@ private fun GameStationApp() {
                     }
                     Spacer(Modifier.height(12.dp))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        DevicePanelCompact()
+                        if (showDeviceInfo) DevicePanelCompact()
                     }
+                } else if (tab == "Booster") {
+                    BoosterScreen(onOpenStorage = { openSystemScreen(context, android.provider.Settings.ACTION_INTERNAL_STORAGE_SETTINGS) }, onOpenApps = { openSystemScreen(context, android.provider.Settings.ACTION_APPLICATION_SETTINGS) }, onOpenBattery = { openSystemScreen(context, android.provider.Settings.ACTION_BATTERY_SAVER_SETTINGS) })
+                } else if (tab == "Settings") {
+                    SettingsScreen(showBackground, { showBackground = it; prefs.edit().putBoolean("show_background", it).apply() }, showDeviceInfo, { showDeviceInfo = it; prefs.edit().putBoolean("show_device_info", it).apply() }, sfxEnabled, { sfxEnabled = it; prefs.edit().putBoolean("sfx_enabled", it).apply(); if (it) playUiSfx(context, true) })
                 } else {
                     OutlinedTextField(
                         value = query, onValueChange = { query = it },
@@ -213,6 +227,100 @@ private fun GameStationApp() {
             }
         }
     }
+}
+
+
+@Composable
+private fun BoosterScreen(onOpenStorage: () -> Unit, onOpenApps: () -> Unit, onOpenBattery: () -> Unit) {
+    val context = LocalContext.current
+    val manager = context.getSystemService(android.content.Context.ACTIVITY_SERVICE) as ActivityManager
+    val memory = ActivityManager.MemoryInfo().also { manager.getMemoryInfo(it) }
+    val stat = StatFs(Environment.getDataDirectory().absolutePath)
+    val freeGb = stat.availableBytes / (1024.0 * 1024 * 1024)
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Surface(color = Color(0xBB102D50), shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(18.dp)) {
+                Text("DEVICE PERFORMANCE", color = Blue, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                Spacer(Modifier.height(8.dp))
+                Text("RAM tersedia", color = Muted, fontSize = 11.sp)
+                Text(String.format("%.0f MB", memory.availMem / (1024.0 * 1024)), color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Black)
+                Text("Dari ${memory.totalMem / (1024 * 1024)} MB total RAM", color = Muted, fontSize = 10.sp)
+                Spacer(Modifier.height(12.dp))
+                LinearProgressIndicator(progress = { (1f - memory.availMem.toFloat() / memory.totalMem.toFloat()).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth().height(6.dp), color = Blue, trackColor = Color(0xFF29415A))
+                Spacer(Modifier.height(10.dp))
+                Text("Penyimpanan kosong: ${String.format("%.1f", freeGb)} GB", color = Color.White, fontSize = 12.sp)
+            }
+        }
+        Text("QUICK TOOLS", color = Blue, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+        BoosterAction("Storage Manager", "Buka pengaturan penyimpanan Android", Icons.Default.Storage, onOpenStorage)
+        BoosterAction("App Manager", "Kelola aplikasi dan penggunaan ruang", Icons.Default.Apps, onOpenApps)
+        BoosterAction("Battery & Performance", "Buka pengaturan baterai perangkat", Icons.Default.BatteryChargingFull, onOpenBattery)
+        Surface(color = Color(0x882C4660), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
+            Text("Android mengatur RAM secara otomatis. Game Station memantau memori dan membuka alat sistem; tidak memaksa menutup proses atau menjanjikan tambahan FPS.", color = Muted, fontSize = 10.sp, lineHeight = 15.sp, modifier = Modifier.padding(13.dp))
+        }
+    }
+}
+
+@Composable
+private fun BoosterAction(title: String, subtitle: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
+    Surface(color = Color(0xAA10243D), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth().clickable(onClick = onClick)) {
+        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, null, tint = Blue, modifier = Modifier.size(25.dp))
+            Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                Text(title, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text(subtitle, color = Muted, fontSize = 10.sp)
+            }
+            Icon(Icons.Default.ChevronRight, null, tint = Muted)
+        }
+    }
+}
+
+@Composable
+private fun SettingsScreen(showBackground: Boolean, onBackgroundChange: (Boolean) -> Unit, showDeviceInfo: Boolean, onDeviceInfoChange: (Boolean) -> Unit, sfxEnabled: Boolean, onSfxChange: (Boolean) -> Unit) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("PERSONALIZATION", color = Blue, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+        SettingsToggle("Dynamic background", "Gelombang biru ala PS4 di dashboard.", showBackground, onBackgroundChange)
+        SettingsToggle("Device information", "Tampilkan informasi RAM dan penyimpanan di Home.", showDeviceInfo, onDeviceInfoChange)
+        Text("AUDIO", color = Blue, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+        SettingsToggle("Interface sound effects", "Suara pendek saat memilih menu.", sfxEnabled, onSfxChange)
+        Text("ABOUT", color = Blue, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+        Surface(color = Color(0xAA10243D), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(15.dp)) {
+                Text("GAME STATION", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                Text("Version 0.1.0 • Android 9+", color = Muted, fontSize = 10.sp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingsToggle(title: String, description: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Surface(color = Color(0xAA10243D), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f).padding(end = 10.dp)) {
+                Text(title, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Text(description, color = Muted, fontSize = 10.sp, lineHeight = 14.sp)
+            }
+            Switch(checked = checked, onCheckedChange = onCheckedChange)
+        }
+    }
+}
+
+private fun openSystemScreen(context: android.content.Context, action: String) {
+    try {
+        context.startActivity(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    } catch (_: Exception) {
+        context.startActivity(Intent(android.provider.Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+}
+
+private fun playUiSfx(context: android.content.Context, enabled: Boolean) {
+    if (!enabled) return
+    try {
+        val tone = ToneGenerator(AudioManager.STREAM_MUSIC, 35)
+        tone.startTone(ToneGenerator.TONE_PROP_ACK, 65)
+        Handler(Looper.getMainLooper()).postDelayed({ tone.release() }, 120)
+    } catch (_: Exception) { }
 }
 
 @Composable
