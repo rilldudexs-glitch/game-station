@@ -90,7 +90,7 @@ private fun GameStationApp() {
                 Text("GS", color = Blue, fontSize = 27.sp, fontWeight = FontWeight.Black)
                 Text("GAME\nSTATION", color = Color.White, fontSize = 12.sp, lineHeight = 15.sp, fontWeight = FontWeight.Black, letterSpacing = 1.5.sp)
                 Spacer(Modifier.height(18.dp))
-                listOf("Home", "Library", "Favorites", "Booster", "Settings").forEach { item ->
+                listOf("Home", "Library", "Favorites", "Booster", "Network", "Settings").forEach { item ->
                     val selected = tab == item
                     Surface(
                         color = if (selected) Blue.copy(alpha = .20f) else Color.Transparent,
@@ -104,6 +104,7 @@ private fun GameStationApp() {
                                     "Library" -> Icons.Default.GridView
                                     "Favorites" -> Icons.Default.Favorite
                                     "Booster" -> Icons.Default.Bolt
+                                    "Network" -> Icons.Default.Wifi
                                     else -> Icons.Default.Settings
                                 }, null, tint = if (selected) Blue else Muted, modifier = Modifier.size(17.dp)
                             )
@@ -193,6 +194,8 @@ private fun GameStationApp() {
                     }
                 } else if (tab == "Booster") {
                     BoosterScreen(onOpenStorage = { openSystemScreen(context, android.provider.Settings.ACTION_INTERNAL_STORAGE_SETTINGS) }, onOpenApps = { openSystemScreen(context, android.provider.Settings.ACTION_APPLICATION_SETTINGS) }, onOpenBattery = { openSystemScreen(context, android.provider.Settings.ACTION_BATTERY_SAVER_SETTINGS) })
+                } else if (tab == "Network") {
+                    NetworkBoosterScreen()
                 } else if (tab == "Settings") {
                     SettingsScreen(showBackground, { showBackground = it; prefs.edit().putBoolean("show_background", it).apply() }, showDeviceInfo, { showDeviceInfo = it; prefs.edit().putBoolean("show_device_info", it).apply() }, sfxEnabled, { sfxEnabled = it; prefs.edit().putBoolean("sfx_enabled", it).apply(); if (it) playUiSfx(context, true, "select") }, {
                         if (Settings.canDrawOverlays(context)) {
