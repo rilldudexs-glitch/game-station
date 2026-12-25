@@ -10,6 +10,7 @@ import android.os.Environment
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
@@ -25,6 +26,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -58,10 +61,9 @@ private fun GameStationApp() {
     val featured = games.firstOrNull()
 
     MaterialTheme(colorScheme = darkColorScheme(primary = Blue, background = Navy, surface = Panel)) {
-        Row(
-            Modifier.fillMaxSize()
-                .background(Brush.linearGradient(listOf(Color(0xFF102D50), Color(0xFF071426), Color(0xFF040B14))))
-        ) {
+        Box(Modifier.fillMaxSize()) {
+            DynamicBackground()
+            Row(Modifier.fillMaxSize()) {
             // Console-style navigation rail
             Column(
                 Modifier.width(154.dp).fillMaxHeight()
@@ -208,7 +210,82 @@ private fun GameStationApp() {
                 Spacer(Modifier.height(8.dp))
                 Text("GAME STATION  •  BUILT FOR PLAY", color = Muted.copy(alpha = .55f), fontSize = 9.sp, modifier = Modifier.align(Alignment.End))
             }
+            }
         }
+    }
+}
+
+@Composable
+private fun DynamicBackground() {
+    Canvas(Modifier.fillMaxSize()) {
+        val w = size.width
+        val h = size.height
+        drawRect(
+            brush = Brush.linearGradient(
+                colors = listOf(Color(0xFF102F55), Color(0xFF081A30), Color(0xFF030A14)),
+                start = Offset(0f, 0f),
+                end = Offset(w, h)
+            )
+        )
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(Color(0x5531A9FF), Color(0x00218BFF)),
+                center = Offset(w * .78f, h * .18f),
+                radius = w * .48f
+            ),
+            radius = w * .48f,
+            center = Offset(w * .78f, h * .18f)
+        )
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(Color(0x33265CBA), Color(0x00265CBA)),
+                center = Offset(w * .18f, h * .92f),
+                radius = w * .55f
+            ),
+            radius = w * .55f,
+            center = Offset(w * .18f, h * .92f)
+        )
+        val upperWave = Path().apply {
+            moveTo(w * .34f, h)
+            cubicTo(w * .48f, h * .58f, w * .70f, h * .78f, w, h * .30f)
+            lineTo(w, h * .58f)
+            cubicTo(w * .73f, h * .96f, w * .52f, h * .72f, w * .34f, h)
+            close()
+        }
+        drawPath(
+            upperWave,
+            Brush.linearGradient(
+                listOf(Color(0x222B9FEA), Color(0x083B72C5), Color.Transparent),
+                start = Offset(w * .45f, h * .55f),
+                end = Offset(w, h)
+            )
+        )
+        val lowerWave = Path().apply {
+            moveTo(0f, h * .72f)
+            cubicTo(w * .25f, h * .48f, w * .43f, h * .88f, w * .70f, h * .70f)
+            cubicTo(w * .83f, h * .62f, w * .92f, h * .55f, w, h * .50f)
+            lineTo(w, h)
+            lineTo(0f, h)
+            close()
+        }
+        drawPath(
+            lowerWave,
+            Brush.linearGradient(
+                listOf(Color(0x102A8ED0), Color(0x26306EAD), Color(0x083C8BCB)),
+                start = Offset(0f, h * .62f),
+                end = Offset(w, h)
+            )
+        )
+        // Subtle static light trails; intentionally no particle animation to keep low-end devices smooth.
+        val trail = Path().apply {
+            moveTo(w * .42f, h * .04f)
+            cubicTo(w * .58f, h * .30f, w * .76f, h * .24f, w, h * .08f)
+        }
+        drawPath(
+            trail,
+            color = Color(0x183AAFFF),
+            style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx())
+        )
     }
 }
 
