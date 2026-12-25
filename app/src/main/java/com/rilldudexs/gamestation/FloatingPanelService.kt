@@ -52,26 +52,34 @@ class FloatingPanelService : Service() {
             PixelFormat.TRANSLUCENT
         ).apply { gravity = Gravity.TOP or Gravity.END; x = 0; y = dp(180) }
 
-    private fun makeDraggable(view: View, getParams: () -> WindowManager.LayoutParams?) {
+    private fun makeDraggable(view: View, getParams: () -> WindowManager.LayoutParams?, onTap: (() -> Unit)? = null) {
         var startX = 0
         var startY = 0
         var touchX = 0f
         var touchY = 0f
+        var moved = false
         view.setOnTouchListener { _, event ->
             val lp = getParams() ?: return@setOnTouchListener false
             when (event.action) {
                 MotionEvent.ACTION_DOWN -> {
                     startX = lp.x; startY = lp.y
                     touchX = event.rawX; touchY = event.rawY
+                    moved = false
                     true
                 }
                 MotionEvent.ACTION_MOVE -> {
-                    lp.x = (startX - (event.rawX - touchX)).toInt().coerceAtLeast(0)
-                    lp.y = (startY + (event.rawY - touchY)).toInt().coerceAtLeast(dp(45))
+                    val dx = event.rawX - touchX
+                    val dy = event.rawY - touchY
+                    if (kotlin.math.abs(dx) > dp(5) || kotlin.math.abs(dy) > dp(5)) moved = true
+                    lp.x = (startX - dx).toInt().coerceAtLeast(0)
+                    lp.y = (startY + dy).toInt().coerceAtLeast(dp(45))
                     try { windowManager?.updateViewLayout(view, lp) } catch (_: Exception) {}
                     true
                 }
-                MotionEvent.ACTION_UP -> true
+                MotionEvent.ACTION_UP -> {
+                    if (!moved) onTap?.invoke()
+                    true
+                }
                 else -> true
             }
         }
@@ -98,8 +106,7 @@ class FloatingPanelService : Service() {
         dock = handle
         try {
             windowManager?.addView(handle, dockParams)
-            handle.setOnClickListener { showPanel() }
-            makeDraggable(handle) { dockParams }
+            makeDraggable(handle, { dockParams }) { showPanel() }
         } catch (_: Exception) {
             dock = null
             stopSelf()
