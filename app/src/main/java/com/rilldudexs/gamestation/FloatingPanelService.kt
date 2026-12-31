@@ -56,13 +56,18 @@ class FloatingPanelService : Service() {
             PixelFormat.TRANSLUCENT
         ).apply { gravity = Gravity.TOP or Gravity.END; x = 0; y = dp(180) }
 
-    private fun makeDraggable(view: View, getParams: () -> WindowManager.LayoutParams?, onTap: (() -> Unit)? = null) {
+    private fun makeDraggable(
+        handle: View,
+        getParams: () -> WindowManager.LayoutParams?,
+        window: View = handle,
+        onTap: (() -> Unit)? = null
+    ) {
         var startX = 0
         var startY = 0
         var touchX = 0f
         var touchY = 0f
         var moved = false
-        view.setOnTouchListener { _, event ->
+        handle.setOnTouchListener { _, event ->
             val lp = getParams() ?: return@setOnTouchListener false
             when (event.action) {
                 MotionEvent.ACTION_DOWN -> {
@@ -77,7 +82,7 @@ class FloatingPanelService : Service() {
                     if (kotlin.math.abs(dx) > dp(5) || kotlin.math.abs(dy) > dp(5)) moved = true
                     lp.x = (startX - dx).toInt().coerceAtLeast(0)
                     lp.y = (startY + dy).toInt().coerceAtLeast(dp(45))
-                    try { windowManager?.updateViewLayout(view, lp) } catch (_: Exception) {}
+                    try { windowManager?.updateViewLayout(window, lp) } catch (_: Exception) {}
                     true
                 }
                 MotionEvent.ACTION_UP -> {
@@ -313,7 +318,7 @@ class FloatingPanelService : Service() {
         panel = root
         try {
             windowManager?.addView(root, panelParams)
-            makeDraggable(header, { panelParams })
+            makeDraggable(header, { panelParams }, window = root)
         } catch (_: Exception) {
             panel = null
             stopSelf()

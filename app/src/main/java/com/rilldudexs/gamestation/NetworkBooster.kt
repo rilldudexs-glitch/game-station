@@ -55,6 +55,8 @@ fun NetworkBoosterScreen() {
         var previousTx = TrafficStats.getTotalTxBytes()
         var previousTime = SystemClock.elapsedRealtime()
         var lastLatencyCheck = 0L
+        var lastLatency: Long? = null
+        var lastLabel = "Testing…"
 
         while (true) {
             val now = SystemClock.elapsedRealtime()
@@ -62,11 +64,19 @@ fun NetworkBoosterScreen() {
             val result = withContext(Dispatchers.IO) {
                 readNetworkSnapshot(context, previousRx, previousTx, previousTime, shouldTest)
             }
-            snapshot = result.snapshot
+            if (!result.snapshot.connected) {
+                lastLatency = null
+                lastLabel = "Offline"
+                lastLatencyCheck = 0L
+            } else if (shouldTest) {
+                lastLatency = result.snapshot.tcpLatency
+                lastLabel = result.snapshot.latencyLabel
+                lastLatencyCheck = now
+            }
+            snapshot = result.snapshot.copy(tcpLatency = lastLatency, latencyLabel = lastLabel)
             previousRx = result.rxBytes
             previousTx = result.txBytes
             previousTime = now
-            if (shouldTest) lastLatencyCheck = now
             lastManualTest = manualTest
             delay(2000L)
         }
